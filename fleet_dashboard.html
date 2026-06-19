@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fleet Dashboard — SolidGPS</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --panel: #121a2b;
+      --panel-2: #182235;
+      --border: #24324a;
+      --text: #e5eefb;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --danger: #f87171;
+      --shadow: 0 18px 50px rgba(0,0,0,.35);
+      --radius: 16px;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: linear-gradient(180deg, #0a1020 0%, #111827 100%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      padding: 28px 32px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: end;
+      justify-content: space-between;
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.75rem;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      color: var(--muted);
+      margin-top: 6px;
+      font-size: 0.95rem;
+    }
+    .meta {
+      color: var(--muted);
+      font-size: 0.9rem;
+      text-align: right;
+    }
+    main {
+      padding: 12px 32px 32px;
+      display: grid;
+      gap: 20px;
+    }
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 14px;
+    }
+    .summary-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 16px;
+      box-shadow: var(--shadow);
+      border-top: 4px solid var(--accent);
+      cursor: pointer;
+      transition: transform .15s ease, border-color .15s ease;
+    }
+    .summary-card:hover { transform: translateY(-2px); }
+    .summary-card.active-filter { outline: 2px solid var(--accent); }
+    .summary-count {
+      font-size: 2rem;
+      font-weight: 700;
+      line-height: 1;
+      color: var(--accent);
+    }
+    .summary-label { color: var(--muted); margin-top: 8px; font-size: 0.92rem; }
+    .summary-hint { color: var(--muted); margin-top: 4px; font-size: 0.78rem; opacity: 0.85; }
+    .brief-bar {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+    .attention-panel {
+      background: rgba(220, 38, 38, 0.08);
+      border: 1px solid rgba(248, 113, 113, 0.35);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+    }
+    .attention-panel h2 {
+      margin: 0 0 12px;
+      font-size: 1rem;
+      color: #fecaca;
+    }
+    .attention-items {
+      display: grid;
+      gap: 8px;
+    }
+    .attention-item {
+      display: block;
+      width: 100%;
+      text-align: left;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: var(--text);
+      cursor: pointer;
+      font: inherit;
+    }
+    .attention-item:hover { border-color: rgba(248, 113, 113, 0.55); }
+    .attention-item strong { display: block; margin-bottom: 2px; }
+    .attention-item span { color: var(--muted); font-size: 0.85rem; }
+    .attention-clear { margin: 0; color: #86efac; }
+    .attention-more { margin: 10px 0 0; color: var(--muted); font-size: 0.85rem; }
+    .layout {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 1100px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .panel-header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel-2);
+    }
+    .panel-header h2 {
+      margin: 0;
+      font-size: 1.05rem;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    input[type="search"], select {
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font: inherit;
+    }
+    input[type="search"] { min-width: 220px; }
+    .map-wrap { padding: 16px; background: #0f172a; }
+    svg.map {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #1a4f7a 0%, #0f2847 100%);
+      border: 1px solid var(--border);
+    }
+    .map-outline {
+      fill: rgba(226, 211, 181, 0.22);
+      stroke: rgba(251, 191, 36, 0.55);
+      stroke-width: 2;
+    }
+    .city-label {
+      fill: rgba(148, 163, 184, 0.85);
+      font-size: 11px;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      pointer-events: none;
+    }
+    .marker { cursor: pointer; }
+    .marker:hover .marker-dot, .marker:focus-visible .marker-dot {
+      r: 9;
+      stroke-width: 3;
+    }
+    .marker.selected .marker-dot {
+      stroke: #fff;
+      stroke-width: 3;
+      filter: drop-shadow(0 0 6px rgba(255,255,255,.8));
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      padding: 12px 18px 16px;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 8px; }
+    .legend-swatch {
+      width: 11px;
+      height: 11px;
+      border-radius: 999px;
+      display: inline-block;
+    }
+    .table-wrap { max-height: 620px; overflow: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+    th, td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: var(--panel-2);
+      z-index: 1;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    tr.device-row { cursor: pointer; transition: background .12s ease; }
+    tr.device-row:hover, tr.device-row.selected { background: rgba(56,189,248,.08); }
+    tr.device-row.hidden { display: none; }
+    tr.device-row.urgent { border-left: 3px solid #f87171; }
+    .status-pill {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--pill-color);
+      background: var(--pill-bg);
+      white-space: nowrap;
+    }
+    .device-name { font-weight: 600; }
+    .subtle { color: var(--muted); font-size: 0.78rem; margin-top: 3px; font-weight: 400; }
+    .battery-cell.critical { color: #fca5a5; font-weight: 700; }
+    .battery-cell.low { color: #fdba74; font-weight: 600; }
+    .last-seen.future { color: #fbbf24; }
+    .coords { color: var(--muted); font-size: 0.82rem; white-space: nowrap; }
+    .issue-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      margin-right: 6px;
+      border-radius: 999px;
+      background: rgba(248,113,113,.18);
+      color: #fca5a5;
+      font-size: 0.75rem;
+      font-weight: 700;
+      vertical-align: middle;
+    }
+    .footer-note {
+      color: var(--muted);
+      font-size: 0.85rem;
+      padding: 0 4px;
+    }
+    .alert-banner {
+      margin: 0 32px 0;
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: rgba(248,113,113,.12);
+      border: 1px solid rgba(248,113,113,.35);
+      color: #fecaca;
+      font-size: 0.92rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Fleet Dashboard</h1>
+      <div class="subtitle">GPS fleet overview across Australia</div>
+    </div>
+    <div class="meta">
+      <div><strong>35</strong> devices across Australia</div>
+      <div>Data as of 2026-04-24 09:05:00</div>
+    </div>
+  </header>
+  <main>
+    <p class="brief-bar"><strong>6</strong> low battery · <strong>11</strong> offline · <strong>11</strong> active · <strong>4</strong> data errors</p>
+
+    <section class="summary-grid" aria-label="Fleet summary">
+      
+        <article class="summary-card" data-status="active" style="--accent:#16a34a;--accent-bg:#dcfce7">
+          <div class="summary-count">11</div>
+          <div class="summary-label">Active</div>
+          <div class="summary-hint">On the road</div>
+        </article>
+        <article class="summary-card" data-status="idle" style="--accent:#ca8a04;--accent-bg:#fef9c3">
+          <div class="summary-count">6</div>
+          <div class="summary-label">Idle</div>
+          <div class="summary-hint">Parked / online</div>
+        </article>
+        <article class="summary-card" data-status="offline" style="--accent:#64748b;--accent-bg:#f1f5f9">
+          <div class="summary-count">11</div>
+          <div class="summary-label">Offline</div>
+          <div class="summary-hint">No recent ping</div>
+        </article>
+        <article class="summary-card" data-status="low_battery" style="--accent:#dc2626;--accent-bg:#fee2e2">
+          <div class="summary-count">6</div>
+          <div class="summary-label">Low Battery</div>
+          <div class="summary-hint">Needs charging</div>
+        </article>
+      <article class="summary-card" data-status="all" style="--accent:#38bdf8;--accent-bg:#e0f2fe">
+        <div class="summary-count">35</div>
+        <div class="summary-label">Total Fleet</div>
+        <div class="summary-hint">Click a card to filter</div>
+      </article>
+    </section>
+
+    <section class='attention-panel' aria-label='Alerts'><h2>Alerts (20)</h2><div class='attention-items'><button type="button" class="attention-item" data-device-id="TRK009"><strong>CityFleet Truck 9</strong><span>Low Battery · 5% · 9m ago · North Sydney</span></button><button type="button" class="attention-item" data-device-id="TRK007"><strong>CityFleet Ute 7</strong><span>Low Battery · 9% · 8m ago · Melbourne CBD</span></button><button type="button" class="attention-item" data-device-id="TRK014"><strong>PrimeLogistics Sedan 14</strong><span>Low Battery · 1% · 6m ago · Central Coast</span></button><button type="button" class="attention-item" data-device-id="TRK010"><strong>CityFleet Ute 10</strong><span>Low Battery · 7% · 5m ago · North Sydney</span></button><button type="button" class="attention-item" data-device-id="TRK012"><strong>PrimeLogistics Ute 12</strong><span>Low Battery · 2% · 5m ago · Central Coast</span></button><button type="button" class="attention-item" data-device-id="TRK024"><strong>CityFleet Sedan 24</strong><span>Low Battery · 5% · 5m ago · Chatswood</span></button><button type="button" class="attention-item" data-device-id="TRK003"><strong>SunRoute Van 3</strong><span>Offline · 0% · 20h 23m ago · Bondi Junction</span></button><button type="button" class="attention-item" data-device-id="TRK027"><strong>FastFreight SUV 27</strong><span>Offline · 1% · 19h 15m ago · Perth CBD</span></button><p class="attention-more">12 more in the device list below.</p></div></section>
+
+    <section class="layout">
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Map</h2>
+          <div class="controls">
+            <span class="subtle">Click a dot to find it in the list</span>
+          </div>
+        </div>
+        <div class="map-wrap">
+          <svg class="map" viewBox="0 0 900 620" role="img" aria-label="Map of Australia with fleet devices">
+            <path class="map-outline" d="M 665.6 75.5 L 687.1 82.7 L 704.5 97.2 L 706.8 120.2 L 715.5 131.2 L 719.2 155.5 L 749.4 176.8 L 778.9 192.9 L 788.3 208.3 L 805.2 223.6 L 819.2 228.6 L 838.1 258.2 L 864.8 279.3 L 871.3 303.6 L 880.1 329.7 L 875.1 353.5 L 869.8 379.5 L 856.1 408.3 L 832.4 430.7 L 818.9 454.8 L 805.2 476.9 L 803.5 494.7 L 767.2 501.5 L 737.6 515.6 L 706.9 515.4 L 697.1 503.0 L 666.6 519.2 L 636.0 511.6 L 603.0 505.2 L 585.1 480.8 L 569.6 464.7 L 556.1 454.0 L 540.4 453.1 L 532.6 446.5 L 544.1 427.6 L 524.9 429.6 L 503.3 449.8 L 487.3 433.1 L 462.6 413.6 L 439.1 398.8 L 403.4 389.6 L 337.3 397.7 L 292.5 402.4 L 251.2 415.6 L 239.1 432.1 L 207.5 434.1 L 173.1 432.8 L 145.7 443.0 L 128.7 447.2 L 102.8 452.2 L 65.7 440.8 L 54.6 427.3 L 68.9 420.9 L 70.7 402.2 L 57.0 373.8 L 54.4 353.6 L 45.4 336.9 L 33.2 315.9 L 18.0 294.4 L 20.2 285.6 L 37.1 297.6 L 26.2 274.6 L 19.1 263.7 L 25.9 249.1 L 26.5 229.9 L 37.0 230.6 L 63.4 212.5 L 90.2 198.4 L 105.9 199.2 L 135.8 190.7 L 144.7 185.2 L 179.1 180.4 L 196.2 163.1 L 209.7 147.0 L 225.3 122.3 L 243.4 134.1 L 242.5 117.1 L 254.6 107.5 L 271.4 91.8 L 282.6 83.8 L 292.3 81.4 L 312.1 76.5 L 339.9 95.1 L 366.9 96.9 L 372.6 73.0 L 378.9 63.9 L 401.2 47.5 L 430.2 46.3 L 414.1 31.4 L 439.7 33.2 L 469.1 45.0 L 488.5 48.7 L 509.1 45.2 L 524.0 50.5 L 510.1 67.2 L 505.2 74.8 L 491.3 92.4 L 509.9 107.2 L 537.4 119.0 L 559.0 129.4 L 573.4 139.4 L 608.0 139.4 L 616.6 122.0 L 625.8 98.2 L 624.3 84.5 L 624.7 61.0 L 625.4 51.5 L 634.7 32.4 L 643.2 20.7 L 650.7 40.5 L 657.0 50.1 L 666.4 69.1 Z M 705.0 554.3 L 725.7 560.4 L 737.3 558.0 L 754.1 554.6 L 766.9 555.8 L 768.4 576.8 L 761.1 582.9 L 758.9 597.2 L 751.4 592.3 L 736.5 604.7 L 732.1 603.7 L 718.9 603.2 L 705.7 588.0 L 702.8 576.3 L 690.4 560.9 L 690.9 552.8 L 705.0 554.3 Z"/>
+            <text class="city-label" x="72.0" y="411.7" text-anchor="middle">Perth</text>
+            <text class="city-label" x="393.0" y="66.4" text-anchor="middle">Darwin</text>
+            <text class="city-label" x="868.5" y="332.3" text-anchor="middle">Brisbane</text>
+            <text class="city-label" x="829.5" y="445.7" text-anchor="middle">Sydney</text>
+            <text class="city-label" x="695.6" y="515.5" text-anchor="middle">Melbourne</text>
+            <text class="city-label" x="559.3" y="464.5" text-anchor="middle">Adelaide</text>
+            <text class="city-label" x="746.4" y="605.3" text-anchor="middle">Hobart</text>
+            
+      <g class="marker" data-device-id="TRK009" tabindex="0" role="button"
+         aria-label="CityFleet Truck 9 (Low Battery) at North Sydney">
+        <circle class="marker-halo" cx="829.4" cy="431.3" r="14" fill="#dc2626" opacity="0.18"/>
+        <circle class="marker-dot" cx="829.4" cy="431.3" r="7" fill="#dc2626" stroke="#fff" stroke-width="2"/>
+      </g>
+      <g class="marker" data-device-id="TRK007" tabindex="0" role="button"
+         aria-label="CityFleet Ute 7 (Low Battery) at Melbourne CBD">
+        <circle class="marker-halo" cx="695.8" cy="501.6" r="14" fill="#dc2626" opacity="0.18"/>
+        <circle class="marker-dot" cx="695.8" cy="501.6" r="7" fill="#dc2626" stroke="#fff" stroke-width="2"/>
+      </g>
+      <g class="marker" data-device-id="TRK014" tabindex="0" role="button"
+         aria-label="PrimeLogistics Sedan 14 (Low Battery) at Central Coast">
+        <circle class="marker-halo" cx="832.3" cy="423.8" r="14" fill="#dc2626" opacity="0.18"/>
+        <circle class="marker-dot" cx="832.3" cy="423.8" r="7" fill="#dc2626" stroke="#fff" stroke-width="2"/>
+      </g>
+      <g class="marker" data-device-id="TRK010" tabindex="0" role="button"
+         aria-label="CityFleet Ute 10 (Low Battery) at North Sydney">
+        <circle class="marker-halo" cx="829.5" cy="431.1" r="14" fill="#dc2626" opacity="0.18"/>
+        <circle class="marker-dot" cx="829.5" cy="431.1" r="7" fill="#dc2626" stroke="#fff" stroke-width="2"/>
+      </g>
+      <g class="marker" data-device-id="TRK012" tabindex="0" role="button"
+         aria-label="PrimeLogistics Ute 12 (Low Battery) at Central Coast">
+        <circle class="marker-halo" cx="832.5" cy="423.7" r="14" fill="#dc2626" opacity="0.18"/>
+        <circle class="marker-dot" cx="832.5" cy="423.7" r="7" fill="#dc2626" stroke="#fff" stroke-width="2"/>
+      </g>
+      <g class="marker" data-device-id="TRK024" tabindex="0" role="button"
+         aria-label="CityFleet Sedan 24 (Low Battery) at Chatswood">
+        <circle class="marker-halo" cx="828.9" cy="430.5" r="14" fill="#dc2626" opacity="0.18"/>
+        <circle class="marker-dot" cx="828.9" cy="430.5" r="7" fill="#dc2626" stroke="#fff" stroke-width="2"/>
+      </g>
+      <g class="marker" data-device-id="TRK003" tabindex="0" role="button"
+         aria-label="SunRoute Van 3 (Offline) at Bondi Junction">
+        <circle class="marker-halo" cx="830.4" cy="432.0" r="14" fill="#64748b" opacity="0.18"/>
+        <circle class="marker-dot" cx="830.4" cy="432.0" r="7" fill="#64748b" stroke="#fff" stroke-width="2"/>
+      </g>
+      <g class="marker" data-device-id="TRK027" tabindex="0" role="button"
+         aria-label="FastFreight SUV 27 (Offline) at Perth CBD">
+        <circle class="marker-halo" cx="72.0" cy="397.6" r="14" fill="#64748b" opacity="0.18"/>
+        <circle class="marker-dot" cx="72.0" cy="397.6" r="7" fill="#64748b" stroke="#fff" stroke-width="2"/>
+      </g>
+      <g class="marker" data-device-id="TRK011" tabindex="0" role="button"
+         aria-label="AusBuild Ute 11 (Offline) at Fremantle">
+        <circle class="marker-halo" cx="69.9" cy="399.5" r="14" fill="#64748b" opacity="0.18"/>
+        <circle class="marker-dot" cx="69.9" cy="399.5" r="7" fill="#64748b" stroke="#fff" stroke-width="2"/>
+      </g>
+      <g class="marker" data-device-id="TRK001" tabindex="0" role="button"
+         aria-label="CityFleet SUV 1 (Offline) at Parramatta">
+        <circle class="marker-halo" cx="825.1" cy="430.8" r="14" fill="#64748b" opacity="0.18"/>
+        <circle class="marker-dot" cx="825.1" cy="430.8" r="7" fill="#64748b" stroke="#fff" stroke-width="2"/>
+      </g>
+      <g class="marker" data-device-id="TRK030" tabindex="0" role="button"
+         aria-label="PrimeLogistics Truck 30 (Offline) at Geelong">
+        <circle class="marker-halo" cx="682.6" cy="507.6" r="14" fill="#64748b" opacity="0.18"/>
+        <circle class="marker-dot" cx="682.6" cy="507.6" r="7" fill="#64748b" stroke="#fff" stroke-width="2"/>
+      </g>
+      <g class="marker" data-device-id="TRK013" tabindex="0" role="button"
+         aria-label="SunRoute Van 13 (Offline) at Sydney CBD">
+        <circle class="marker-halo" cx="829.4" cy="431.6" r="14" fill="#64748b" opacity="0.18"/>
+        <circle class="marker-dot" cx="829.4" cy="431.6" r="7" fill="#64748b" stroke="#fff" stroke-width="2"/>
+      </g>
+      <g class="marker" data-device-id="TRK004" tabindex="0" role="button"
+         aria-label="PrimeLogistics Truck 4 (Offline) at Parramatta">
+        <circle class="marker-halo" cx="824.9" cy="430.7" r="14" fill="#64748b" opacity="0.18"/>
+        <circle class="marker-dot" cx="824.9" cy="430.7" r="7" fill="#64748b" stroke="#fff" stroke-width="2"/>
+      </g>
+      <g class="marker" data-device-id="TRK020" tabindex="0" role="button"
+         aria-label="AusBuild Ute 20 (Offline) at North Sydney">
+        <circle class="marker-halo" cx="829.4" cy="431.0" r="14" fill="#64748b" opacity="0.18"/>
+        <circle class="marker-dot" cx="829.4" cy="431.0" r="7" fill="#64748b" stroke="#fff" stroke-width="2"/>
+      </g>
+      <g class="marker" data-device-id="TRK023" tabindex="0" role="button"
+         aria-label="PrimeLogistics Sedan 23 (Offline) at Bondi Junction">
+        <circle class="marker-halo" cx="830.5" cy="432.0" r="14" fill="#64748b" opacity="0.18"/>
+        <circle class="marker-dot" cx="830.5" cy="432.0" r="7" fill="#64748b" stroke="#fff" stroke-width="2"/>
+      </g>
+      <g class="marker" data-device-id="TRK029" tabindex="0" role="button"
+         aria-label="FastFreight SUV 29 (Offline) at Sydney CBD">
+        <circle class="marker-halo" cx="829.5" cy="431.6" r="14" fill="#64748b" opacity="0.18"/>
+        <circle class="marker-dot" cx="829.5" cy="431.6" r="7" fill="#64748b" stroke="#fff" stroke-width="2"/>
+      </g>
+      <g class="marker" data-device-id="TRK032" tabindex="0" role="button"
+         aria-label="FastFreight Van 32 (Maintenance) at Sydney CBD">
+        <circle class="marker-halo" cx="829.5" cy="431.7" r="14" fill="#2563eb" opacity="0.18"/>
+        <circle class="marker-dot" cx="829.5" cy="431.7" r="7" fill="#2563eb" stroke="#fff" stroke-width="2"/>
+      </g>
+      <g class="marker" data-device-id="TRK028" tabindex="0" role="button"
+         aria-label="SunRoute Sedan 28 (Idle) at Ballarat">
+        <circle class="marker-halo" cx="671.7" cy="497.0" r="14" fill="#ca8a04" opacity="0.18"/>
+        <circle class="marker-dot" cx="671.7" cy="497.0" r="7" fill="#ca8a04" stroke="#fff" stroke-width="2"/>
+      </g>
+      <g class="marker" data-device-id="TRK008" tabindex="0" role="button"
+         aria-label="PrimeLogistics Ute 8 (Idle) at Wollongong">
+        <circle class="marker-halo" cx="822.6" cy="441.7" r="14" fill="#ca8a04" opacity="0.18"/>
+        <circle class="marker-dot" cx="822.6" cy="441.7" r="7" fill="#ca8a04" stroke="#fff" stroke-width="2"/>
+      </g>
+      <g class="marker" data-device-id="TRK016" tabindex="0" role="button"
+         aria-label="FastFreight Truck 16 (Idle) at Ballarat">
+        <circle class="marker-halo" cx="671.7" cy="497.0" r="14" fill="#ca8a04" opacity="0.18"/>
+        <circle class="marker-dot" cx="671.7" cy="497.0" r="7" fill="#ca8a04" stroke="#fff" stroke-width="2"/>
+      </g>
+      <g class="marker" data-device-id="TRK017" tabindex="0" role="button"
+         aria-label="CityFleet Ute 17 (Idle) at Sydney CBD">
+        <circle class="marker-halo" cx="829.5" cy="431.7" r="14" fill="#ca8a04" opacity="0.18"/>
+        <circle class="marker-dot" cx="829.5" cy="431.7" r="7" fill="#ca8a04" stroke="#fff" stroke-width="2"/>
+      </g>
+      <g class="marker" data-device-id="TRK006" tabindex="0" role="button"
+         aria-label="SunRoute Truck 6 (Idle) at Perth CBD">
+        <circle class="marker-halo" cx="72.0" cy="397.6" r="14" fill="#ca8a04" opacity="0.18"/>
+        <circle class="marker-dot" cx="72.0" cy="397.6" r="7" fill="#ca8a04" stroke="#fff" stroke-width="2"/>
+      </g>
+      <g class="marker" data-device-id="TRK035" tabindex="0" role="button"
+         aria-label="SunRoute SUV 35 (Idle) at Brisbane CBD">
+        <circle class="marker-halo" cx="868.4" cy="318.3" r="14" fill="#ca8a04" opacity="0.18"/>
+        <circle class="marker-dot" cx="868.4" cy="318.3" r="7" fill="#ca8a04" stroke="#fff" stroke-width="2"/>
+      </g>
+      <g class="marker" data-device-id="TRK019" tabindex="0" role="button"
+         aria-label="AusBuild Sedan 19 (Active) at Perth CBD">
+        <circle class="marker-halo" cx="72.0" cy="397.7" r="14" fill="#16a34a" opacity="0.18"/>
+        <circle class="marker-dot" cx="72.0" cy="397.7" r="7" fill="#16a34a" stroke="#fff" stroke-width="2"/>
+      </g>
+      <g class="marker" data-device-id="TRK015" tabindex="0" role="button"
+         aria-label="PrimeLogistics SUV 15 (Active) at Ballarat">
+        <circle class="marker-halo" cx="671.9" cy="497.1" r="14" fill="#16a34a" opacity="0.18"/>
+        <circle class="marker-dot" cx="671.9" cy="497.1" r="7" fill="#16a34a" stroke="#fff" stroke-width="2"/>
+      </g>
+      <g class="marker" data-device-id="TRK018" tabindex="0" role="button"
+         aria-label="FastFreight SUV 18 (Active) at Perth CBD">
+        <circle class="marker-halo" cx="72.0" cy="397.7" r="14" fill="#16a34a" opacity="0.18"/>
+        <circle class="marker-dot" cx="72.0" cy="397.7" r="7" fill="#16a34a" stroke="#fff" stroke-width="2"/>
+      </g>
+      <g class="marker" data-device-id="TRK005" tabindex="0" role="button"
+         aria-label="SunRoute SUV 5 (Active) at Perth CBD">
+        <circle class="marker-halo" cx="71.9" cy="397.6" r="14" fill="#16a34a" opacity="0.18"/>
+        <circle class="marker-dot" cx="71.9" cy="397.6" r="7" fill="#16a34a" stroke="#fff" stroke-width="2"/>
+      </g>
+      <g class="marker" data-device-id="TRK026" tabindex="0" role="button"
+         aria-label="CityFleet Truck 26 (Active) at North Sydney">
+        <circle class="marker-halo" cx="829.3" cy="431.1" r="14" fill="#16a34a" opacity="0.18"/>
+        <circle class="marker-dot" cx="829.3" cy="431.1" r="7" fill="#16a34a" stroke="#fff" stroke-width="2"/>
+      </g>
+      <g class="marker" data-device-id="TRK002" tabindex="0" role="button"
+         aria-label="FastFreight Van 2 (Active) at Parramatta">
+        <circle class="marker-halo" cx="825.0" cy="430.8" r="14" fill="#16a34a" opacity="0.18"/>
+        <circle class="marker-dot" cx="825.0" cy="430.8" r="7" fill="#16a34a" stroke="#fff" stroke-width="2"/>
+      </g>
+      <g class="marker" data-device-id="TRK022" tabindex="0" role="button"
+         aria-label="CityFleet SUV 22 (Active) at Hobart CBD">
+        <circle class="marker-halo" cx="746.3" cy="591.4" r="14" fill="#16a34a" opacity="0.18"/>
+        <circle class="marker-dot" cx="746.3" cy="591.4" r="7" fill="#16a34a" stroke="#fff" stroke-width="2"/>
+      </g>
+      <g class="marker" data-device-id="TRK021" tabindex="0" role="button"
+         aria-label="CityFleet SUV 21 (Active) at Fremantle">
+        <circle class="marker-halo" cx="69.9" cy="399.7" r="14" fill="#16a34a" opacity="0.18"/>
+        <circle class="marker-dot" cx="69.9" cy="399.7" r="7" fill="#16a34a" stroke="#fff" stroke-width="2"/>
+      </g>
+      <g class="marker" data-device-id="TRK025" tabindex="0" role="button"
+         aria-label="FastFreight SUV 25 (Active) at Penrith">
+        <circle class="marker-halo" cx="818.5" cy="429.5" r="14" fill="#16a34a" opacity="0.18"/>
+        <circle class="marker-dot" cx="818.5" cy="429.5" r="7" fill="#16a34a" stroke="#fff" stroke-width="2"/>
+      </g>
+      <g class="marker" data-device-id="TRK033" tabindex="0" role="button"
+         aria-label="CityFleet Truck 33 (Active) at Melbourne CBD">
+        <circle class="marker-halo" cx="695.6" cy="501.6" r="14" fill="#16a34a" opacity="0.18"/>
+        <circle class="marker-dot" cx="695.6" cy="501.6" r="7" fill="#16a34a" stroke="#fff" stroke-width="2"/>
+      </g>
+          </svg>
+        </div>
+        <div class="legend">
+          <span class="legend-item"><span class="legend-swatch" style="background:#16a34a"></span>Active</span><span class="legend-item"><span class="legend-swatch" style="background:#ca8a04"></span>Idle</span><span class="legend-item"><span class="legend-swatch" style="background:#64748b"></span>Offline</span><span class="legend-item"><span class="legend-swatch" style="background:#dc2626"></span>Low Battery</span><span class="legend-item"><span class="legend-swatch" style="background:#2563eb"></span>Maintenance</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2>All devices</h2>
+          <div class="controls">
+            <input id="search" type="search" placeholder="Search vehicle, ID, city…" aria-label="Search devices">
+            <select id="status-filter" aria-label="Filter by status">
+              <option value="all">All statuses</option>
+              <option value="low_battery">Low Battery</option>
+              <option value="offline">Offline</option>
+              <option value="active">Active</option>
+              <option value="idle">Idle</option>
+              <option value="maintenance">Maintenance</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Status</th>
+                <th>Vehicle</th>
+                <th>Location</th>
+                <th>Battery</th>
+                <th>Last seen</th>
+              </tr>
+            </thead>
+            <tbody id="device-rows">
+              
+      <tr class="device-row urgent" data-device-id="TRK009" data-status="low_battery">
+        <td><span class="status-pill" style="--pill-color:#dc2626;--pill-bg:#fee2e2">Low Battery</span></td>
+        <td class="device-name">CityFleet Truck 9<div class="subtle">TRK009</div></td>
+        <td>North Sydney</td>
+        <td class="battery-cell critical">5%</td>
+        <td class="last-seen">9m ago</td>
+      </tr>
+      <tr class="device-row urgent" data-device-id="TRK007" data-status="low_battery">
+        <td><span class="status-pill" style="--pill-color:#dc2626;--pill-bg:#fee2e2">Low Battery</span></td>
+        <td class="device-name">CityFleet Ute 7<div class="subtle">TRK007</div></td>
+        <td>Melbourne CBD</td>
+        <td class="battery-cell critical">9%</td>
+        <td class="last-seen">8m ago</td>
+      </tr>
+      <tr class="device-row urgent" data-device-id="TRK014" data-status="low_battery">
+        <td><span class="status-pill" style="--pill-color:#dc2626;--pill-bg:#fee2e2">Low Battery</span></td>
+        <td class="device-name">PrimeLogistics Sedan 14<div class="subtle">TRK014</div></td>
+        <td>Central Coast</td>
+        <td class="battery-cell critical">1%</td>
+        <td class="last-seen">6m ago</td>
+      </tr>
+      <tr class="device-row urgent" data-device-id="TRK010" data-status="low_battery">
+        <td><span class="status-pill" style="--pill-color:#dc2626;--pill-bg:#fee2e2">Low Battery</span></td>
+        <td class="device-name">CityFleet Ute 10<div class="subtle">TRK010</div></td>
+        <td>North Sydney</td>
+        <td class="battery-cell critical">7%</td>
+        <td class="last-seen">5m ago</td>
+      </tr>
+      <tr class="device-row urgent" data-device-id="TRK012" data-status="low_battery">
+        <td><span class="status-pill" style="--pill-color:#dc2626;--pill-bg:#fee2e2">Low Battery</span></td>
+        <td class="device-name">PrimeLogistics Ute 12<div class="subtle">TRK012</div></td>
+        <td>Central Coast</td>
+        <td class="battery-cell critical">2%</td>
+        <td class="last-seen">5m ago</td>
+      </tr>
+      <tr class="device-row urgent" data-device-id="TRK024" data-status="low_battery">
+        <td><span class="status-pill" style="--pill-color:#dc2626;--pill-bg:#fee2e2">Low Battery</span></td>
+        <td class="device-name">CityFleet Sedan 24<div class="subtle">TRK024</div></td>
+        <td>Chatswood</td>
+        <td class="battery-cell critical">5%</td>
+        <td class="last-seen">5m ago</td>
+      </tr>
+      <tr class="device-row urgent" data-device-id="TRK003" data-status="offline">
+        <td><span class="status-pill" style="--pill-color:#64748b;--pill-bg:#f1f5f9">Offline</span></td>
+        <td class="device-name">SunRoute Van 3<div class="subtle">TRK003</div></td>
+        <td>Bondi Junction</td>
+        <td class="battery-cell critical">0%</td>
+        <td class="last-seen">20h 23m ago</td>
+      </tr>
+      <tr class="device-row urgent" data-device-id="TRK027" data-status="offline">
+        <td><span class="status-pill" style="--pill-color:#64748b;--pill-bg:#f1f5f9">Offline</span></td>
+        <td class="device-name">FastFreight SUV 27<div class="subtle">TRK027</div></td>
+        <td>Perth CBD</td>
+        <td class="battery-cell critical">1%</td>
+        <td class="last-seen">19h 15m ago</td>
+      </tr>
+      <tr class="device-row urgent" data-device-id="TRK011" data-status="offline">
+        <td><span class="status-pill" style="--pill-color:#64748b;--pill-bg:#f1f5f9">Offline</span></td>
+        <td class="device-name">AusBuild Ute 11<div class="subtle">TRK011</div></td>
+        <td>Fremantle</td>
+        <td class="battery-cell critical">4%</td>
+        <td class="last-seen">18h 2m ago</td>
+      </tr>
+      <tr class="device-row urgent" data-device-id="TRK001" data-status="offline">
+        <td><span class="status-pill" style="--pill-color:#64748b;--pill-bg:#f1f5f9">Offline</span></td>
+        <td class="device-name">CityFleet SUV 1<div class="subtle">TRK001</div></td>
+        <td>Parramatta</td>
+        <td class="battery-cell critical">1%</td>
+        <td class="last-seen">14h 33m ago</td>
+      </tr>
+      <tr class="device-row urgent" data-device-id="TRK030" data-status="offline">
+        <td><span class="status-pill" style="--pill-color:#64748b;--pill-bg:#f1f5f9">Offline</span></td>
+        <td class="device-name">PrimeLogistics Truck 30<div class="subtle">TRK030</div></td>
+        <td>Geelong</td>
+        <td class="battery-cell critical">3%</td>
+        <td class="last-seen">13h ago</td>
+      </tr>
+      <tr class="device-row urgent" data-device-id="TRK013" data-status="offline">
+        <td><span class="status-pill" style="--pill-color:#64748b;--pill-bg:#f1f5f9">Offline</span></td>
+        <td class="device-name">SunRoute Van 13<div class="subtle">TRK013</div></td>
+        <td>Sydney CBD</td>
+        <td class="battery-cell critical">5%</td>
+        <td class="last-seen">12h 55m ago</td>
+      </tr>
+      <tr class="device-row urgent" data-device-id="TRK004" data-status="offline">
+        <td><span class="status-pill" style="--pill-color:#64748b;--pill-bg:#f1f5f9">Offline</span></td>
+        <td class="device-name">PrimeLogistics Truck 4<div class="subtle">TRK004</div></td>
+        <td>Parramatta</td>
+        <td class="battery-cell critical">0%</td>
+        <td class="last-seen">8h 37m ago</td>
+      </tr>
+      <tr class="device-row urgent" data-device-id="TRK020" data-status="offline">
+        <td><span class="status-pill" style="--pill-color:#64748b;--pill-bg:#f1f5f9">Offline</span></td>
+        <td class="device-name">AusBuild Ute 20<div class="subtle">TRK020</div></td>
+        <td>North Sydney</td>
+        <td class="battery-cell critical">0%</td>
+        <td class="last-seen">7h 35m ago</td>
+      </tr>
+      <tr class="device-row urgent" data-device-id="TRK023" data-status="offline">
+        <td><span class="status-pill" style="--pill-color:#64748b;--pill-bg:#f1f5f9">Offline</span></td>
+        <td class="device-name">PrimeLogistics Sedan 23<div class="subtle">TRK023</div></td>
+        <td>Bondi Junction</td>
+        <td class="battery-cell critical">3%</td>
+        <td class="last-seen">5h 16m ago</td>
+      </tr>
+      <tr class="device-row urgent" data-device-id="TRK034" data-status="offline">
+        <td><span class="status-pill" style="--pill-color:#64748b;--pill-bg:#f1f5f9">Offline</span></td>
+        <td class="device-name"><span class="issue-badge" title="invalid coordinates">!</span>AusBuild Ute 34<div class="subtle">TRK034</div></td>
+        <td>Brisbane CBD</td>
+        <td class="battery-cell low">12%</td>
+        <td class="last-seen">3h 5m ago</td>
+      </tr>
+      <tr class="device-row urgent" data-device-id="TRK029" data-status="offline">
+        <td><span class="status-pill" style="--pill-color:#64748b;--pill-bg:#f1f5f9">Offline</span></td>
+        <td class="device-name">FastFreight SUV 29<div class="subtle">TRK029</div></td>
+        <td>Sydney CBD</td>
+        <td class="battery-cell critical">5%</td>
+        <td class="last-seen">2h 4m ago</td>
+      </tr>
+      <tr class="device-row" data-device-id="TRK032" data-status="maintenance">
+        <td><span class="status-pill" style="--pill-color:#2563eb;--pill-bg:#dbeafe">Maintenance</span></td>
+        <td class="device-name">FastFreight Van 32<div class="subtle">TRK032</div></td>
+        <td>Sydney CBD</td>
+        <td class="battery-cell">72%</td>
+        <td class="last-seen">1h 35m ago</td>
+      </tr>
+      <tr class="device-row" data-device-id="TRK028" data-status="idle">
+        <td><span class="status-pill" style="--pill-color:#ca8a04;--pill-bg:#fef9c3">Idle</span></td>
+        <td class="device-name">SunRoute Sedan 28<div class="subtle">TRK028</div></td>
+        <td>Ballarat</td>
+        <td class="battery-cell">45%</td>
+        <td class="last-seen">1h 2m ago</td>
+      </tr>
+      <tr class="device-row" data-device-id="TRK008" data-status="idle">
+        <td><span class="status-pill" style="--pill-color:#ca8a04;--pill-bg:#fef9c3">Idle</span></td>
+        <td class="device-name">PrimeLogistics Ute 8<div class="subtle">TRK008</div></td>
+        <td>Wollongong</td>
+        <td class="battery-cell">38%</td>
+        <td class="last-seen">54m ago</td>
+      </tr>
+      <tr class="device-row" data-device-id="TRK016" data-status="idle">
+        <td><span class="status-pill" style="--pill-color:#ca8a04;--pill-bg:#fef9c3">Idle</span></td>
+        <td class="device-name">FastFreight Truck 16<div class="subtle">TRK016</div></td>
+        <td>Ballarat</td>
+        <td class="battery-cell">68%</td>
+        <td class="last-seen">32m ago</td>
+      </tr>
+      <tr class="device-row" data-device-id="TRK017" data-status="idle">
+        <td><span class="status-pill" style="--pill-color:#ca8a04;--pill-bg:#fef9c3">Idle</span></td>
+        <td class="device-name">CityFleet Ute 17<div class="subtle">TRK017</div></td>
+        <td>Sydney CBD</td>
+        <td class="battery-cell">99%</td>
+        <td class="last-seen">24m ago</td>
+      </tr>
+      <tr class="device-row" data-device-id="TRK006" data-status="idle">
+        <td><span class="status-pill" style="--pill-color:#ca8a04;--pill-bg:#fef9c3">Idle</span></td>
+        <td class="device-name">SunRoute Truck 6<div class="subtle">TRK006</div></td>
+        <td>Perth CBD</td>
+        <td class="battery-cell">62%</td>
+        <td class="last-seen">16m ago</td>
+      </tr>
+      <tr class="device-row urgent" data-device-id="TRK035" data-status="idle">
+        <td><span class="status-pill" style="--pill-color:#ca8a04;--pill-bg:#fef9c3">Idle</span></td>
+        <td class="device-name"><span class="issue-badge" title="battery out of range">!</span>SunRoute SUV 35<div class="subtle">TRK035</div></td>
+        <td>Brisbane CBD</td>
+        <td class="battery-cell critical">-5%</td>
+        <td class="last-seen future">in the future</td>
+      </tr>
+      <tr class="device-row urgent" data-device-id="TRK031" data-status="active">
+        <td><span class="status-pill" style="--pill-color:#16a34a;--pill-bg:#dcfce7">Active</span></td>
+        <td class="device-name"><span class="issue-badge" title="invalid coordinates; missing battery">!</span>Unnamed device<div class="subtle">TRK031</div></td>
+        <td>Perth CBD</td>
+        <td class="battery-cell">—</td>
+        <td class="last-seen">20m ago</td>
+      </tr>
+      <tr class="device-row" data-device-id="TRK019" data-status="active">
+        <td><span class="status-pill" style="--pill-color:#16a34a;--pill-bg:#dcfce7">Active</span></td>
+        <td class="device-name">AusBuild Sedan 19<div class="subtle">TRK019</div></td>
+        <td>Perth CBD</td>
+        <td class="battery-cell">73%</td>
+        <td class="last-seen">10m ago</td>
+      </tr>
+      <tr class="device-row" data-device-id="TRK015" data-status="active">
+        <td><span class="status-pill" style="--pill-color:#16a34a;--pill-bg:#dcfce7">Active</span></td>
+        <td class="device-name">PrimeLogistics SUV 15<div class="subtle">TRK015</div></td>
+        <td>Ballarat</td>
+        <td class="battery-cell">36%</td>
+        <td class="last-seen">8m ago</td>
+      </tr>
+      <tr class="device-row" data-device-id="TRK018" data-status="active">
+        <td><span class="status-pill" style="--pill-color:#16a34a;--pill-bg:#dcfce7">Active</span></td>
+        <td class="device-name">FastFreight SUV 18<div class="subtle">TRK018</div></td>
+        <td>Perth CBD</td>
+        <td class="battery-cell">33%</td>
+        <td class="last-seen">8m ago</td>
+      </tr>
+      <tr class="device-row" data-device-id="TRK005" data-status="active">
+        <td><span class="status-pill" style="--pill-color:#16a34a;--pill-bg:#dcfce7">Active</span></td>
+        <td class="device-name">SunRoute SUV 5<div class="subtle">TRK005</div></td>
+        <td>Perth CBD</td>
+        <td class="battery-cell">88%</td>
+        <td class="last-seen">7m ago</td>
+      </tr>
+      <tr class="device-row" data-device-id="TRK026" data-status="active">
+        <td><span class="status-pill" style="--pill-color:#16a34a;--pill-bg:#dcfce7">Active</span></td>
+        <td class="device-name">CityFleet Truck 26<div class="subtle">TRK026</div></td>
+        <td>North Sydney</td>
+        <td class="battery-cell">82%</td>
+        <td class="last-seen">7m ago</td>
+      </tr>
+      <tr class="device-row" data-device-id="TRK002" data-status="active">
+        <td><span class="status-pill" style="--pill-color:#16a34a;--pill-bg:#dcfce7">Active</span></td>
+        <td class="device-name">FastFreight Van 2<div class="subtle">TRK002</div></td>
+        <td>Parramatta</td>
+        <td class="battery-cell">79%</td>
+        <td class="last-seen">6m ago</td>
+      </tr>
+      <tr class="device-row" data-device-id="TRK022" data-status="active">
+        <td><span class="status-pill" style="--pill-color:#16a34a;--pill-bg:#dcfce7">Active</span></td>
+        <td class="device-name">CityFleet SUV 22<div class="subtle">TRK022</div></td>
+        <td>Hobart CBD</td>
+        <td class="battery-cell low">24%</td>
+        <td class="last-seen">6m ago</td>
+      </tr>
+      <tr class="device-row" data-device-id="TRK021" data-status="active">
+        <td><span class="status-pill" style="--pill-color:#16a34a;--pill-bg:#dcfce7">Active</span></td>
+        <td class="device-name">CityFleet SUV 21<div class="subtle">TRK021</div></td>
+        <td>Fremantle</td>
+        <td class="battery-cell">28%</td>
+        <td class="last-seen">5m ago</td>
+      </tr>
+      <tr class="device-row" data-device-id="TRK025" data-status="active">
+        <td><span class="status-pill" style="--pill-color:#16a34a;--pill-bg:#dcfce7">Active</span></td>
+        <td class="device-name">FastFreight SUV 25<div class="subtle">TRK025</div></td>
+        <td>Penrith</td>
+        <td class="battery-cell">81%</td>
+        <td class="last-seen">5m ago</td>
+      </tr>
+      <tr class="device-row urgent" data-device-id="TRK033" data-status="active">
+        <td><span class="status-pill" style="--pill-color:#16a34a;--pill-bg:#dcfce7">Active</span></td>
+        <td class="device-name"><span class="issue-badge" title="battery out of range">!</span>CityFleet Truck 33<div class="subtle">TRK033</div></td>
+        <td>Melbourne CBD</td>
+        <td class="battery-cell">150%</td>
+        <td class="last-seen">just now</td>
+      </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+    <p class="footer-note">Generated by fleet_dashboard.py · Self-contained HTML · No external dependencies</p>
+  </main>
+  <script>
+    const devices = [{"device_id": "TRK009", "name": "CityFleet Truck 9", "status": "low_battery", "status_label": "Low Battery", "status_color": "#dc2626", "status_bg": "#fee2e2", "battery_raw": 5, "battery_pct": 5, "battery_display": "5%", "lat": -33.845111, "lon": 151.20519, "last_seen": "2026-04-24 08:56:00", "location": "North Sydney", "issues": [], "map_ready": true, "map_x": 829.3969285714284, "map_y": 431.256252, "last_seen_relative": "9m ago", "last_seen_future": false, "last_seen_seconds": 540, "needs_attention": true}, {"device_id": "TRK007", "name": "CityFleet Ute 7", "status": "low_battery", "status_label": "Low Battery", "status_color": "#dc2626", "status_bg": "#fee2e2", "battery_raw": 9, "battery_pct": 9, "battery_display": "9%", "lat": -37.81415, "lon": 144.969875, "last_seen": "2026-04-24 08:57:00", "location": "Melbourne CBD", "issues": [], "map_ready": true, "map_x": 695.7830357142858, "map_y": 501.56494285714285, "last_seen_relative": "8m ago", "last_seen_future": false, "last_seen_seconds": 480, "needs_attention": true}, {"device_id": "TRK014", "name": "PrimeLogistics Sedan 14", "status": "low_battery", "status_label": "Low Battery", "status_color": "#dc2626", "status_bg": "#fee2e2", "battery_raw": 1, "battery_pct": 1, "battery_display": "1%", "lat": -33.426931, "lon": 151.338362, "last_seen": "2026-04-24 08:59:00", "location": "Central Coast", "issues": [], "map_ready": true, "map_x": 832.250614285714, "map_y": 423.8484920000001, "last_seen_relative": "6m ago", "last_seen_future": false, "last_seen_seconds": 360, "needs_attention": true}, {"device_id": "TRK010", "name": "CityFleet Ute 10", "status": "low_battery", "status_label": "Low Battery", "status_color": "#dc2626", "status_bg": "#fee2e2", "battery_raw": 7, "battery_pct": 7, "battery_display": "7%", "lat": -33.834767, "lon": 151.207668, "last_seen": "2026-04-24 09:00:00", "location": "North Sydney", "issues": [], "map_ready": true, "map_x": 829.4500285714289, "map_y": 431.0730154285714, "last_seen_relative": "5m ago", "last_seen_future": false, "last_seen_seconds": 300, "needs_attention": true}, {"device_id": "TRK012", "name": "PrimeLogistics Ute 12", "status": "low_battery", "status_label": "Low Battery", "status_color": "#dc2626", "status_bg": "#fee2e2", "battery_raw": 2, "battery_pct": 2, "battery_display": "2%", "lat": -33.418646, "lon": 151.35029, "last_seen": "2026-04-24 09:00:00", "location": "Central Coast", "issues": [], "map_ready": true, "map_x": 832.5062142857143, "map_y": 423.70172914285723, "last_seen_relative": "5m ago", "last_seen_future": false, "last_seen_seconds": 300, "needs_attention": true}, {"device_id": "TRK024", "name": "CityFleet Sedan 24", "status": "low_battery", "status_label": "Low Battery", "status_color": "#dc2626", "status_bg": "#fee2e2", "battery_raw": 5, "battery_pct": 5, "battery_display": "5%", "lat": -33.803265, "lon": 151.180482, "last_seen": "2026-04-24 09:00:00", "location": "Chatswood", "issues": [], "map_ready": true, "map_x": 828.8674714285717, "map_y": 430.51498000000004, "last_seen_relative": "5m ago", "last_seen_future": false, "last_seen_seconds": 300, "needs_attention": true}, {"device_id": "TRK003", "name": "SunRoute Van 3", "status": "offline", "status_label": "Offline", "status_color": "#64748b", "status_bg": "#f1f5f9", "battery_raw": 0, "battery_pct": 0, "battery_display": "0%", "lat": -33.884341, "lon": 151.25109, "last_seen": "2026-04-23 12:42:00", "location": "Bondi Junction", "issues": [], "map_ready": true, "map_x": 830.3805000000001, "map_y": 431.95118342857137, "last_seen_relative": "20h 23m ago", "last_seen_future": false, "last_seen_seconds": 73380, "needs_attention": true}, {"device_id": "TRK027", "name": "FastFreight SUV 27", "status": "offline", "status_label": "Offline", "status_color": "#64748b", "status_bg": "#f1f5f9", "battery_raw": 1, "battery_pct": 1, "battery_display": "1%", "lat": -31.946035, "lon": 115.857775, "last_seen": "2026-04-23 13:50:00", "location": "Perth CBD", "issues": [], "map_ready": true, "map_x": 71.95232142857151, "map_y": 397.6154771428571, "last_seen_relative": "19h 15m ago", "last_seen_future": false, "last_seen_seconds": 69300, "needs_attention": true}, {"device_id": "TRK011", "name": "AusBuild Ute 11", "status": "offline", "status_label": "Offline", "status_color": "#64748b", "status_bg": "#f1f5f9", "battery_raw": 4, "battery_pct": 4, "battery_display": "4%", "lat": -32.05215, "lon": 115.7631, "last_seen": "2026-04-23 15:03:00", "location": "Fremantle", "issues": [], "map_ready": true, "map_x": 69.92357142857131, "map_y": 399.4952285714285, "last_seen_relative": "18h 2m ago", "last_seen_future": false, "last_seen_seconds": 64920, "needs_attention": true}, {"device_id": "TRK001", "name": "CityFleet SUV 1", "status": "offline", "status_label": "Offline", "status_color": "#64748b", "status_bg": "#f1f5f9", "battery_raw": 1, "battery_pct": 1, "battery_display": "1%", "lat": -33.821841, "lon": 151.002574, "last_seen": "2026-04-23 18:32:00", "location": "Parramatta", "issues": [], "map_ready": true, "map_x": 825.0551571428573, "map_y": 430.84404057142854, "last_seen_relative": "14h 33m ago", "last_seen_future": false, "last_seen_seconds": 52380, "needs_attention": true}, {"device_id": "TRK030", "name": "PrimeLogistics Truck 30", "status": "offline", "status_label": "Offline", "status_color": "#64748b", "status_bg": "#f1f5f9", "battery_raw": 3, "battery_pct": 3, "battery_display": "3%", "lat": -38.156611, "lon": 144.355335, "last_seen": "2026-04-23 20:05:00", "location": "Geelong", "issues": [], "map_ready": true, "map_x": 682.6143214285714, "map_y": 507.6313948571428, "last_seen_relative": "13h ago", "last_seen_future": false, "last_seen_seconds": 46800, "needs_attention": true}, {"device_id": "TRK013", "name": "SunRoute Van 13", "status": "offline", "status_label": "Offline", "status_color": "#64748b", "status_bg": "#f1f5f9", "battery_raw": 5, "battery_pct": 5, "battery_display": "5%", "lat": -33.86175, "lon": 151.206987, "last_seen": "2026-04-23 20:10:00", "location": "Sydney CBD", "issues": [], "map_ready": true, "map_x": 829.4354357142857, "map_y": 431.55100000000004, "last_seen_relative": "12h 55m ago", "last_seen_future": false, "last_seen_seconds": 46500, "needs_attention": true}, {"device_id": "TRK004", "name": "PrimeLogistics Truck 4", "status": "offline", "status_label": "Offline", "status_color": "#64748b", "status_bg": "#f1f5f9", "battery_raw": 0, "battery_pct": 0, "battery_display": "0%", "lat": -33.814093, "lon": 150.996131, "last_seen": "2026-04-24 00:28:00", "location": "Parramatta", "issues": [], "map_ready": true, "map_x": 824.9170928571427, "map_y": 430.7067902857143, "last_seen_relative": "8h 37m ago", "last_seen_future": false, "last_seen_seconds": 31020, "needs_attention": true}, {"device_id": "TRK020", "name": "AusBuild Ute 20", "status": "offline", "status_label": "Offline", "status_color": "#64748b", "status_bg": "#f1f5f9", "battery_raw": 0, "battery_pct": 0, "battery_display": "0%", "lat": -33.831245, "lon": 151.20555, "last_seen": "2026-04-24 01:30:00", "location": "North Sydney", "issues": [], "map_ready": true, "map_x": 829.4046428571426, "map_y": 431.01062571428577, "last_seen_relative": "7h 35m ago", "last_seen_future": false, "last_seen_seconds": 27300, "needs_attention": true}, {"device_id": "TRK023", "name": "PrimeLogistics Sedan 23", "status": "offline", "status_label": "Offline", "status_color": "#64748b", "status_bg": "#f1f5f9", "battery_raw": 3, "battery_pct": 3, "battery_display": "3%", "lat": -33.885917, "lon": 151.25689, "last_seen": "2026-04-24 03:49:00", "location": "Bondi Junction", "issues": [], "map_ready": true, "map_x": 830.5047857142857, "map_y": 431.97910114285713, "last_seen_relative": "5h 16m ago", "last_seen_future": false, "last_seen_seconds": 18960, "needs_attention": true}, {"device_id": "TRK034", "name": "AusBuild Ute 34", "status": "offline", "status_label": "Offline", "status_color": "#64748b", "status_bg": "#f1f5f9", "battery_raw": 12, "battery_pct": 12, "battery_display": "12%", "lat": null, "lon": 153.0251, "last_seen": "2026-04-24 06:00:00", "location": "Brisbane CBD", "issues": ["invalid coordinates"], "map_ready": false, "map_x": null, "map_y": null, "last_seen_relative": "3h 5m ago", "last_seen_future": false, "last_seen_seconds": 11100, "needs_attention": true}, {"device_id": "TRK029", "name": "FastFreight SUV 29", "status": "offline", "status_label": "Offline", "status_color": "#64748b", "status_bg": "#f1f5f9", "battery_raw": 5, "battery_pct": 5, "battery_display": "5%", "lat": -33.864158, "lon": 151.208856, "last_seen": "2026-04-24 07:01:00", "location": "Sydney CBD", "issues": [], "map_ready": true, "map_x": 829.4754857142857, "map_y": 431.59365600000007, "last_seen_relative": "2h 4m ago", "last_seen_future": false, "last_seen_seconds": 7440, "needs_attention": true}, {"device_id": "TRK032", "name": "FastFreight Van 32", "status": "maintenance", "status_label": "Maintenance", "status_color": "#2563eb", "status_bg": "#dbeafe", "battery_raw": 72, "battery_pct": 72, "battery_display": "72%", "lat": -33.87, "lon": 151.21, "last_seen": "2026-04-24 07:30:00", "location": "Sydney CBD", "issues": [], "map_ready": true, "map_x": 829.5000000000002, "map_y": 431.6971428571428, "last_seen_relative": "1h 35m ago", "last_seen_future": false, "last_seen_seconds": 5700, "needs_attention": false}, {"device_id": "TRK028", "name": "SunRoute Sedan 28", "status": "idle", "status_label": "Idle", "status_color": "#ca8a04", "status_bg": "#fef9c3", "battery_raw": 45, "battery_pct": 45, "battery_display": "45%", "lat": -37.558362, "lon": 143.845928, "last_seen": "2026-04-24 08:03:00", "location": "Ballarat", "issues": [], "map_ready": true, "map_x": 671.6984571428568, "map_y": 497.0338411428572, "last_seen_relative": "1h 2m ago", "last_seen_future": false, "last_seen_seconds": 3720, "needs_attention": false}, {"device_id": "TRK008", "name": "PrimeLogistics Ute 8", "status": "idle", "status_label": "Idle", "status_color": "#ca8a04", "status_bg": "#fef9c3", "battery_raw": 38, "battery_pct": 38, "battery_display": "38%", "lat": -34.43449, "lon": 150.889904, "last_seen": "2026-04-24 08:11:00", "location": "Wollongong", "issues": [], "map_ready": true, "map_x": 822.6408, "map_y": 441.6966799999999, "last_seen_relative": "54m ago", "last_seen_future": false, "last_seen_seconds": 3240, "needs_attention": false}, {"device_id": "TRK016", "name": "FastFreight Truck 16", "status": "idle", "status_label": "Idle", "status_color": "#ca8a04", "status_bg": "#fef9c3", "battery_raw": 68, "battery_pct": 68, "battery_display": "68%", "lat": -37.554876, "lon": 143.844715, "last_seen": "2026-04-24 08:33:00", "location": "Ballarat", "issues": [], "map_ready": true, "map_x": 671.6724642857145, "map_y": 496.97208914285716, "last_seen_relative": "32m ago", "last_seen_future": false, "last_seen_seconds": 1920, "needs_attention": false}, {"device_id": "TRK017", "name": "CityFleet Ute 17", "status": "idle", "status_label": "Idle", "status_color": "#ca8a04", "status_bg": "#fef9c3", "battery_raw": 99, "battery_pct": 99, "battery_display": "99%", "lat": -33.869041, "lon": 151.210726, "last_seen": "2026-04-24 08:41:00", "location": "Sydney CBD", "issues": [], "map_ready": true, "map_x": 829.515557142857, "map_y": 431.6801548571429, "last_seen_relative": "24m ago", "last_seen_future": false, "last_seen_seconds": 1440, "needs_attention": false}, {"device_id": "TRK006", "name": "SunRoute Truck 6", "status": "idle", "status_label": "Idle", "status_color": "#ca8a04", "status_bg": "#fef9c3", "battery_raw": 62, "battery_pct": 62, "battery_display": "62%", "lat": -31.947106, "lon": 115.86153, "last_seen": "2026-04-24 08:49:00", "location": "Perth CBD", "issues": [], "map_ready": true, "map_x": 72.03278571428575, "map_y": 397.63444914285714, "last_seen_relative": "16m ago", "last_seen_future": false, "last_seen_seconds": 960, "needs_attention": false}, {"device_id": "TRK035", "name": "SunRoute SUV 35", "status": "idle", "status_label": "Idle", "status_color": "#ca8a04", "status_bg": "#fef9c3", "battery_raw": -5, "battery_pct": 0, "battery_display": "-5%", "lat": -27.47, "lon": 153.0255, "last_seen": "2027-06-15 14:00:00", "location": "Brisbane CBD", "issues": ["battery out of range"], "map_ready": true, "map_x": 868.4035714285712, "map_y": 318.32571428571424, "last_seen_relative": "in the future", "last_seen_future": true, "last_seen_seconds": 0, "needs_attention": true}, {"device_id": "TRK031", "name": "Unnamed device", "status": "active", "status_label": "Active", "status_color": "#16a34a", "status_bg": "#dcfce7", "battery_raw": null, "battery_pct": null, "battery_display": "\u2014", "lat": null, "lon": null, "last_seen": "2026-04-24 08:45:00", "location": "Perth CBD", "issues": ["invalid coordinates", "missing battery"], "map_ready": false, "map_x": null, "map_y": null, "last_seen_relative": "20m ago", "last_seen_future": false, "last_seen_seconds": 1200, "needs_attention": true}, {"device_id": "TRK019", "name": "AusBuild Sedan 19", "status": "active", "status_label": "Active", "status_color": "#16a34a", "status_bg": "#dcfce7", "battery_raw": 73, "battery_pct": 73, "battery_display": "73%", "lat": -31.952222, "lon": 115.858884, "last_seen": "2026-04-24 08:55:00", "location": "Perth CBD", "issues": [], "map_ready": true, "map_x": 71.97608571428579, "map_y": 397.72507542857136, "last_seen_relative": "10m ago", "last_seen_future": false, "last_seen_seconds": 600, "needs_attention": false}, {"device_id": "TRK015", "name": "PrimeLogistics SUV 15", "status": "active", "status_label": "Active", "status_color": "#16a34a", "status_bg": "#dcfce7", "battery_raw": 36, "battery_pct": 36, "battery_display": "36%", "lat": -37.561409, "lon": 143.856434, "last_seen": "2026-04-24 08:57:00", "location": "Ballarat", "issues": [], "map_ready": true, "map_x": 671.9235857142859, "map_y": 497.0878165714285, "last_seen_relative": "8m ago", "last_seen_future": false, "last_seen_seconds": 480, "needs_attention": false}, {"device_id": "TRK018", "name": "FastFreight SUV 18", "status": "active", "status_label": "Active", "status_color": "#16a34a", "status_bg": "#dcfce7", "battery_raw": 33, "battery_pct": 33, "battery_display": "33%", "lat": -31.952592, "lon": 115.861561, "last_seen": "2026-04-24 08:57:00", "location": "Perth CBD", "issues": [], "map_ready": true, "map_x": 72.03344999999987, "map_y": 397.7316297142857, "last_seen_relative": "8m ago", "last_seen_future": false, "last_seen_seconds": 480, "needs_attention": false}, {"device_id": "TRK005", "name": "SunRoute SUV 5", "status": "active", "status_label": "Active", "status_color": "#16a34a", "status_bg": "#dcfce7", "battery_raw": 88, "battery_pct": 88, "battery_display": "88%", "lat": -31.945442, "lon": 115.855392, "last_seen": "2026-04-24 08:58:00", "location": "Perth CBD", "issues": [], "map_ready": true, "map_x": 71.90125714285703, "map_y": 397.60497257142856, "last_seen_relative": "7m ago", "last_seen_future": false, "last_seen_seconds": 420, "needs_attention": false}, {"device_id": "TRK026", "name": "CityFleet Truck 26", "status": "active", "status_label": "Active", "status_color": "#16a34a", "status_bg": "#dcfce7", "battery_raw": 82, "battery_pct": 82, "battery_display": "82%", "lat": -33.835861, "lon": 151.202678, "last_seen": "2026-04-24 08:58:00", "location": "North Sydney", "issues": [], "map_ready": true, "map_x": 829.3430999999998, "map_y": 431.0923948571429, "last_seen_relative": "7m ago", "last_seen_future": false, "last_seen_seconds": 420, "needs_attention": false}, {"device_id": "TRK002", "name": "FastFreight Van 2", "status": "active", "status_label": "Active", "status_color": "#16a34a", "status_bg": "#dcfce7", "battery_raw": 79, "battery_pct": 79, "battery_display": "79%", "lat": -33.821625, "lon": 151.000691, "last_seen": "2026-04-24 08:59:00", "location": "Parramatta", "issues": [], "map_ready": true, "map_x": 825.0148071428569, "map_y": 430.84021428571424, "last_seen_relative": "6m ago", "last_seen_future": false, "last_seen_seconds": 360, "needs_attention": false}, {"device_id": "TRK022", "name": "CityFleet SUV 22", "status": "active", "status_label": "Active", "status_color": "#16a34a", "status_bg": "#dcfce7", "battery_raw": 24, "battery_pct": 24, "battery_display": "24%", "lat": -42.88408, "lon": 147.329351, "last_seen": "2026-04-24 08:59:00", "location": "Hobart CBD", "issues": [], "map_ready": true, "map_x": 746.3432357142857, "map_y": 591.3751314285714, "last_seen_relative": "6m ago", "last_seen_future": false, "last_seen_seconds": 360, "needs_attention": false}, {"device_id": "TRK021", "name": "CityFleet SUV 21", "status": "active", "status_label": "Active", "status_color": "#16a34a", "status_bg": "#dcfce7", "battery_raw": 28, "battery_pct": 28, "battery_display": "28%", "lat": -32.06248, "lon": 115.763623, "last_seen": "2026-04-24 09:00:00", "location": "Fremantle", "issues": [], "map_ready": true, "map_x": 69.93477857142847, "map_y": 399.67821714285714, "last_seen_relative": "5m ago", "last_seen_future": false, "last_seen_seconds": 300, "needs_attention": false}, {"device_id": "TRK025", "name": "FastFreight SUV 25", "status": "active", "status_label": "Active", "status_color": "#16a34a", "status_bg": "#dcfce7", "battery_raw": 81, "battery_pct": 81, "battery_display": "81%", "lat": -33.743784, "lon": 150.694652, "last_seen": "2026-04-24 09:00:00", "location": "Penrith", "issues": [], "map_ready": true, "map_x": 818.4568285714283, "map_y": 429.46131657142854, "last_seen_relative": "5m ago", "last_seen_future": false, "last_seen_seconds": 300, "needs_attention": false}, {"device_id": "TRK033", "name": "CityFleet Truck 33", "status": "active", "status_label": "Active", "status_color": "#16a34a", "status_bg": "#dcfce7", "battery_raw": 150, "battery_pct": 100, "battery_display": "150%", "lat": -37.814, "lon": 144.963, "last_seen": "2026-04-24 09:05:00", "location": "Melbourne CBD", "issues": ["battery out of range"], "map_ready": true, "map_x": 695.6357142857141, "map_y": 501.56228571428574, "last_seen_relative": "just now", "last_seen_future": false, "last_seen_seconds": 0, "needs_attention": true}];
+
+    function selectDevice(deviceId) {
+      document.querySelectorAll('.marker, .device-row, .summary-card').forEach(el => el.classList.remove('selected', 'active-filter'));
+      if (!deviceId) return;
+      document.querySelectorAll(`[data-device-id="${deviceId}"]`).forEach(el => el.classList.add('selected'));
+      const row = document.querySelector(`tr.device-row[data-device-id="${deviceId}"]`);
+      if (row) row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+
+    document.querySelectorAll('.marker').forEach(marker => {
+      marker.addEventListener('click', () => selectDevice(marker.dataset.deviceId));
+      marker.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          selectDevice(marker.dataset.deviceId);
+        }
+      });
+    });
+
+    document.querySelectorAll('tr.device-row').forEach(row => {
+      row.addEventListener('click', () => selectDevice(row.dataset.deviceId));
+    });
+
+    document.querySelectorAll('.attention-item').forEach(item => {
+      item.addEventListener('click', () => selectDevice(item.dataset.deviceId));
+    });
+
+    const searchInput = document.getElementById('search');
+    const statusFilter = document.getElementById('status-filter');
+
+    function applyFilters() {
+      const query = searchInput.value.trim().toLowerCase();
+      const status = statusFilter.value;
+      document.querySelectorAll('tr.device-row').forEach(row => {
+        const device = devices.find(d => d.device_id === row.dataset.deviceId);
+        const haystack = [
+          device?.device_id, device?.name, device?.location, device?.status_label
+        ].join(' ').toLowerCase();
+        const matchesQuery = !query || haystack.includes(query);
+        const matchesStatus = status === 'all' || row.dataset.status === status;
+        row.classList.toggle('hidden', !(matchesQuery && matchesStatus));
+      });
+      document.querySelectorAll('.marker').forEach(marker => {
+        const device = devices.find(d => d.device_id === marker.dataset.deviceId);
+        const haystack = [
+          device?.device_id, device?.name, device?.location, device?.status_label
+        ].join(' ').toLowerCase();
+        const matchesQuery = !query || haystack.includes(query);
+        const matchesStatus = status === 'all' || device?.status === status;
+        marker.style.display = matchesQuery && matchesStatus ? '' : 'none';
+      });
+    }
+
+    searchInput.addEventListener('input', applyFilters);
+    statusFilter.addEventListener('change', applyFilters);
+
+    document.querySelectorAll('.summary-card').forEach(card => {
+      card.addEventListener('click', () => {
+        const status = card.dataset.status;
+        statusFilter.value = status;
+        applyFilters();
+        document.querySelectorAll('.summary-card').forEach(c => c.classList.remove('active-filter'));
+        card.classList.add('active-filter');
+      });
+    });
+  </script>
+</body>
+</html>
